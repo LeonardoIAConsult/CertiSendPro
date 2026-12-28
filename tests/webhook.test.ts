@@ -10,7 +10,7 @@
 //   - status pending/rejected -> no activa.
 //   - cuerpo falsificado (approved) mientras MP dice rejected -> no activa (la query ignora el body).
 //   - error 5xx de MP -> 500 (para que Mercado Pago reintente).
-import { test } from "node:test";
+import { test, mock } from "node:test";
 import assert from "node:assert/strict";
 import { Timestamp } from "firebase-admin/firestore";
 import { procesarWebhookMP, registrarResultadoWebhook, type RespuestaPagoMP } from "../server/webhook";
@@ -21,6 +21,10 @@ import {
   type PreferenciaGuardada,
 } from "../server/cuentas";
 import { FirestoreFalso } from "./_fakeFirestore";
+
+// Reloj fijo: los pagos de estas pruebas son de octubre de 2026. Con el reloj real, su Paquete
+// vencio el 5-nov y las pruebas de "Paquete vigente" fallaban sin que el codigo cambiara.
+mock.timers.enable({ apis: ["Date"], now: new Date("2026-10-07T12:00:00.000Z") });
 
 /** Respuesta OK de GET /v1/payments/{id} con los campos que lee el webhook. */
 function pagoOk(datos: Partial<{

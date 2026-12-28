@@ -3,7 +3,7 @@
 // patron que tests/registrarEnvio.test.ts/tests/webhook.test.ts): activa un Paquete de verdad con
 // `activarPaqueteSiNoProcesadoTx` (misma funcion que produccion) y despues revierte, para que la
 // prueba de "vuelve a Gratis" sea real, no un mock que "simula el exito".
-import { test } from "node:test";
+import { test, mock } from "node:test";
 import assert from "node:assert/strict";
 import { Timestamp } from "firebase-admin/firestore";
 import {
@@ -13,6 +13,10 @@ import {
   type Cuenta,
 } from "../server/cuentas";
 import { FirestoreFalso } from "./_fakeFirestore";
+
+// Reloj fijo: los pagos de estas pruebas son de octubre de 2026. Con el reloj real, su Paquete
+// vencio el 5-nov y las pruebas de "Paquete vigente" fallaban sin que el codigo cambiara.
+mock.timers.enable({ apis: ["Date"], now: new Date("2026-10-07T12:00:00.000Z") });
 
 function activar(db: FirestoreFalso, uid: string, paymentId: string, cop = 49102) {
   const pagoRef = db.doc(`pagosProcesados/${paymentId}`);
