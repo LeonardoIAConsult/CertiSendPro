@@ -1,3 +1,5 @@
+import type { Texto } from "./utils/textosPanel";
+
 export interface Recipient {
   name: string;
   email: string;
@@ -10,7 +12,7 @@ export interface CertificatePage {
   extractedName: string;
   matchedRecipient: Recipient | null;
   status: "idle" | "analyzing" | "success" | "error" | "sending" | "sent" | "send_error";
-  errorMessage: string | null;
+  errorMessage: Texto | null;
 }
 
 export interface GoogleSheetsData {
