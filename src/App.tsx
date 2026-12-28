@@ -62,6 +62,7 @@ import LegalPage from "./components/LegalPage";
 import terminosMd from "./legal/terminos.md?raw";
 import privacidadMd from "./legal/privacidad.md?raw";
 import { translations } from "./utils/translations";
+import { CORREO_INICIAL, dos, verTexto, type Texto } from "./utils/textosPanel";
 import {
   type CuentaInfo,
   type EstadoSondeoPago,
@@ -148,6 +149,7 @@ export default function App() {
 
   // Localization & Theme states
   const [language, setLanguage] = useState<"es" | "en">("es");
+  const tx = (es: string, en: string) => (language === "en" ? en : es);
   const [theme, setTheme] = useState<"light" | "dark">("dark");
 
   // Connection badges
@@ -165,7 +167,7 @@ export default function App() {
   const [selectedEmailCol, setSelectedEmailCol] = useState<number>(1);
   const [recipients, setRecipients] = useState<Recipient[]>([]);
   const [isLoadingSheet, setIsLoadingSheet] = useState(false);
-  const [sheetError, setSheetError] = useState<string | null>(null);
+  const [sheetError, setSheetError] = useState<Texto | null>(null);
 
   // PDF & Upload Choice state
   const [activeUploadTab, setActiveUploadTab] = useState<"upload" | "canva">("upload");
@@ -184,7 +186,7 @@ export default function App() {
     pagesRef.current = pages;
   }, [pages]);
   const [isSplitting, setIsSplitting] = useState(false);
-  const [pdfError, setPdfError] = useState<string | null>(null);
+  const [pdfError, setPdfError] = useState<Texto | null>(null);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const sessionIdRef = useRef<string | null>(null);
 
@@ -198,18 +200,22 @@ export default function App() {
   const [aiStepProgress, setAiStepProgress] = useState(0);
 
   // Live monitor logging system
-  const [logs, setLogs] = useState<{ id: string; time: string; text: string; type: "info" | "success" | "warning" | "error" }[]>([
-    { id: "init", time: new Date().toLocaleTimeString(), text: "Sistema preparado. Esperando configuración de origen...", type: "info" }
+  const [logs, setLogs] = useState<{ id: string; time: string; text: Texto; type: "info" | "success" | "warning" | "error" }[]>([
+    { id: "init", time: new Date().toLocaleTimeString(), text: dos("Sistema preparado. Esperando configuración de origen...", "System ready. Waiting for a data source..."), type: "info" }
   ]);
 
   // Recipient queue filtering
   const [queueFilter, setQueueFilter] = useState("");
 
   // Email template state
-  const [emailSubject, setEmailSubject] = useState("Tu Certificado de Participación");
-  const [emailBody, setEmailBody] = useState(
-    "Hola {Nombre},\n\n¡Felicitaciones! Adjuntamos en este correo tu certificado oficial de participación.\n\nSaludos cordiales,\nEl equipo organizador."
-  );
+  const [emailSubject, setEmailSubject] = useState(CORREO_INICIAL.es.asunto);
+  const [emailBody, setEmailBody] = useState(CORREO_INICIAL.es.cuerpo);
+  // El correo de ejemplo sigue al idioma del panel solo mientras nadie lo haya editado.
+  useEffect(() => {
+    const otro = CORREO_INICIAL[language === "en" ? "es" : "en"];
+    setEmailSubject((v) => (v === otro.asunto ? CORREO_INICIAL[language].asunto : v));
+    setEmailBody((v) => (v === otro.cuerpo ? CORREO_INICIAL[language].cuerpo : v));
+  }, [language]);
 
   // Delivery state
   const [isDelivering, setIsDelivering] = useState(false);
@@ -218,13 +224,13 @@ export default function App() {
   const [confirmandoEnvio, setConfirmandoEnvio] = useState(false);
 
   // General Notification Banner state
-  const [banner, setBanner] = useState<{ type: "success" | "error" | "info"; msg: string } | null>(null);
+  const [banner, setBanner] = useState<{ type: "success" | "error" | "info"; msg: Texto } | null>(null);
 
   // Drag and drop state
   const [isDragging, setIsDragging] = useState(false);
 
   // Logging utility helper
-  const addLog = (text: string, type: "info" | "success" | "warning" | "error" = "info") => {
+  const addLog = (text: Texto, type: "info" | "success" | "warning" | "error" = "info") => {
     const newLog = {
       id: Math.random().toString(),
       time: new Date().toLocaleTimeString(),
@@ -250,7 +256,7 @@ export default function App() {
         setNeedsAuth(false);
         setIsGmailActive(true);
         setAuthReady(true);
-        addLog(`Usuario de Google autenticado: ${currentUser.displayName}`, "success");
+        addLog(dos(`Usuario de Google autenticado: ${currentUser.displayName}`, `Signed in with Google: ${currentUser.displayName}`), "success");
       },
       () => {
         setNeedsAuth(true);
@@ -370,13 +376,13 @@ export default function App() {
         body: JSON.stringify({ idioma: language, nombreProveedorMostrado: import.meta.env.VITE_PROVEEDOR_NOMBRE }),
       });
       if (!res.ok) {
-        triggerBanner("error", "No se pudo guardar tu autorización. Intenta de nuevo.");
+        triggerBanner("error", dos("No se pudo guardar tu autorización. Intenta de nuevo.", "We couldn't save your authorization. Try again."));
         return;
       }
       setNecesitaAutorizarDatos(false);
-      addLog("Autorización de tratamiento de datos registrada.", "success");
+      addLog(dos("Autorización de tratamiento de datos registrada.", "Data processing authorization recorded."), "success");
     } catch (err: any) {
-      triggerBanner("error", "No se pudo guardar tu autorización. Intenta de nuevo.");
+      triggerBanner("error", dos("No se pudo guardar tu autorización. Intenta de nuevo.", "We couldn't save your authorization. Try again."));
     } finally {
       setAutorizandoDatos(false);
       autorizacionEnVueloRef.current = false;
@@ -431,13 +437,13 @@ export default function App() {
         body: JSON.stringify({ idioma: language }),
       });
       if (!res.ok) {
-        triggerBanner("error", "No se pudo guardar tu aceptación de los Términos. Intenta de nuevo.");
+        triggerBanner("error", dos("No se pudo guardar tu aceptación de los Términos. Intenta de nuevo.", "We couldn't save your acceptance of the Terms. Try again."));
         return;
       }
       setNecesitaAceptarTerminosUso(false);
-      addLog("Aceptación de los Términos y Condiciones registrada.", "success");
+      addLog(dos("Aceptación de los Términos y Condiciones registrada.", "Acceptance of the Terms and Conditions recorded."), "success");
     } catch (err: any) {
-      triggerBanner("error", "No se pudo guardar tu aceptación de los Términos. Intenta de nuevo.");
+      triggerBanner("error", dos("No se pudo guardar tu aceptación de los Términos. Intenta de nuevo.", "We couldn't save your acceptance of the Terms. Try again."));
     } finally {
       setAceptandoTerminosUso(false);
       terminosUsoEnVueloRef.current = false;
@@ -525,7 +531,7 @@ export default function App() {
   }, [pages]);
 
   // Set timeout helper for notification banner
-  const triggerBanner = (type: "success" | "error" | "info", msg: string) => {
+  const triggerBanner = (type: "success" | "error" | "info", msg: Texto) => {
     setBanner({ type, msg });
     setTimeout(() => setBanner(null), 6000);
   };
@@ -533,7 +539,7 @@ export default function App() {
   // Google Sign-in Handler
   const handleLogin = async () => {
     setIsLoggingIn(true);
-    addLog("Iniciando flujo seguro de autenticación OAuth en Google Workspace...", "info");
+    addLog(dos("Iniciando flujo seguro de autenticación OAuth en Google Workspace...", "Starting secure Google Workspace sign-in (OAuth)..."), "info");
     try {
       const result = await googleSignIn();
       if (result) {
@@ -541,8 +547,8 @@ export default function App() {
         setUser(result.user);
         setNeedsAuth(false);
         setIsGmailActive(true);
-        addLog(`Acceso permitido por descriptor: ${result.user.email}`, "success");
-        triggerBanner("success", `¡Sesión iniciada con éxito como ${result.user.displayName}!`);
+        addLog(dos(`Acceso permitido por descriptor: ${result.user.email}`, `Access granted: ${result.user.email}`), "success");
+        triggerBanner("success", dos(`¡Sesión iniciada con éxito como ${result.user.displayName}!`, `Signed in as ${result.user.displayName}!`));
 
         // GRAVE 3(c) (correccion vuelta 31, 2026-10-06): la casilla de autorizacion de datos
         // (T11) vive ANTES del boton "Entrar con Google" en la landing (legacy/LandingPage.tsx y LandingPageV2.tsx) — el
@@ -564,7 +570,7 @@ export default function App() {
             if (res.ok) {
               setNecesitaAutorizarDatos(false);
               setAceptaAutorizacionDatos(false);
-              addLog("Autorización de tratamiento de datos registrada.", "success");
+              addLog(dos("Autorización de tratamiento de datos registrada.", "Data processing authorization recorded."), "success");
             } else {
               console.error("No se pudo registrar la autorización de datos tras el login (status no OK).");
             }
@@ -590,7 +596,7 @@ export default function App() {
             if (res.ok) {
               setNecesitaAceptarTerminosUso(false);
               setAceptaTerminosUso(false);
-              addLog("Aceptación de los Términos y Condiciones registrada.", "success");
+              addLog(dos("Aceptación de los Términos y Condiciones registrada.", "Acceptance of the Terms and Conditions recorded."), "success");
             } else {
               // Medio 1 (REVISOR_EXTERNO, 2026-10-06): un console.error no basta — si el POST
               // falla (p. ej. la version cambio entre que se pinto la casilla y el login), el
@@ -618,17 +624,17 @@ export default function App() {
       }
 
       if (isPopupClosed) {
-        addLog("Inicio de sesión cancelado: Se cerró la ventana emergente de Google. Si deseas iniciar sesión (por ejemplo, con ejecutivosyemprendedores@casaroca.org), recuerda no cerrar la ventana emergente y permitir popups en tu navegador.", "warning");
-        triggerBanner("info", "Has cerrado la ventana de inicio de sesión de Google.");
+        addLog(dos("Inicio de sesión cancelado: Se cerró la ventana emergente de Google. Si deseas iniciar sesión, recuerda no cerrar la ventana emergente y permitir popups en tu navegador.", "Sign-in canceled: the Google window was closed. To sign in, keep that window open and allow pop-ups in your browser."), "warning");
+        triggerBanner("info", dos("Has cerrado la ventana de inicio de sesión de Google.", "You closed the Google sign-in window."));
       } else if (err.code === "auth/unauthorized-domain") {
-        addLog("Dominio no autorizado: agrega certisendpro.online en Firebase Console -> Authentication -> Settings -> Authorized domains.", "error");
-        triggerBanner("error", "Dominio no autorizado en Firebase (auth/unauthorized-domain).");
+        addLog(dos("Dominio no autorizado: agrega certisendpro.online en Firebase Console -> Authentication -> Settings -> Authorized domains.", "Unauthorized domain: add certisendpro.online in Firebase Console -> Authentication -> Settings -> Authorized domains."), "error");
+        triggerBanner("error", dos("Dominio no autorizado en Firebase (auth/unauthorized-domain).", "Domain not authorized in Firebase (auth/unauthorized-domain)."));
       } else if (err.code === "auth/popup-blocked") {
-        addLog("El navegador bloqueó la ventana emergente. Permite popups para certisendpro.online e inténtalo de nuevo.", "error");
-        triggerBanner("error", "Popup bloqueado por el navegador. Permite ventanas emergentes.");
+        addLog(dos("El navegador bloqueó la ventana emergente. Permite popups para certisendpro.online e inténtalo de nuevo.", "Your browser blocked the pop-up. Allow pop-ups for certisendpro.online and try again."), "error");
+        triggerBanner("error", dos("Popup bloqueado por el navegador. Permite ventanas emergentes.", "Pop-up blocked by the browser. Allow pop-ups."));
       } else {
-        addLog(`La autenticación de Google falló [${err.code || "sin código"}]: ${err.message || err}`, "error");
-        triggerBanner("error", `No se pudo completar la autenticación (${err.code || "error desconocido"}).`);
+        addLog(dos(`La autenticación de Google falló [${err.code || "sin código"}]: ${err.message || err}`, `Google sign-in failed [${err.code || "no code"}]: ${err.message || err}`), "error");
+        triggerBanner("error", dos(`No se pudo completar la autenticación (${err.code || "error desconocido"}).`, `Sign-in couldn't be completed (${err.code || "unknown error"}).`));
       }
     } finally {
       setIsLoggingIn(false);
@@ -653,8 +659,8 @@ export default function App() {
       setPdfFile(null);
       setSessionId(null);
       sessionIdRef.current = null;
-      addLog("Sesión cerrada. Datos locales restablecidos.", "warning");
-      triggerBanner("info", "Has cerrado sesión correctamente.");
+      addLog(dos("Sesión cerrada. Datos locales restablecidos.", "Signed out. Local data cleared."), "warning");
+      triggerBanner("info", dos("Has cerrado sesión correctamente.", "You have signed out."));
     } catch (err) {
       console.error(err);
     }
@@ -743,13 +749,13 @@ export default function App() {
   // Load Spreadsheet Details (Metadata and Tab Names)
   const handleLoadSpreadsheet = async () => {
     if (!spreadsheetUrl) {
-      setSheetError("Por favor ingresa un enlace de Google Sheets válido.");
+      setSheetError(dos("Por favor ingresa un enlace de Google Sheets válido.", "Enter a valid Google Sheets link."));
       return;
     }
 
     const sId = extractSpreadsheetId(spreadsheetUrl);
     if (!sId) {
-      setSheetError("Enlace inválido. Asegúrate de copiar la URL completa del navegador.");
+      setSheetError(dos("Enlace inválido. Asegúrate de copiar la URL completa del navegador.", "Invalid link. Copy the full URL from your browser."));
       return;
     }
 
@@ -758,7 +764,7 @@ export default function App() {
     setSpreadsheetId(sId);
     setRecipients([]);
     setTabs([]);
-    addLog(`Cargando información del documento de Sheets ID [${sId.substring(0, 10)}...]`, "info");
+    addLog(dos(`Cargando información del documento de Sheets ID [${sId.substring(0, 10)}...]`, `Loading Sheets document ID [${sId.substring(0, 10)}...]`), "info");
 
     if (user?.isGuest) {
       setTimeout(() => {
@@ -771,17 +777,17 @@ export default function App() {
     }
 
     try {
-      if (!token) throw new Error("Acceso no autorizado. Inicia sesión de nuevo.");
+      if (!token) throw new Error(tx("Acceso no autorizado. Inicia sesión de nuevo.", "Not authorized. Sign in again."));
       const loadedTabs = await fetchSpreadsheetTabs(sId, token);
       setTabs(loadedTabs);
       if (loadedTabs.length > 0) {
         setSelectedTab(loadedTabs[0]);
       }
-      addLog(`Hojas detectadas con éxito (${loadedTabs.length} tabs found)`, "success");
+      addLog(dos(`Pestañas detectadas: ${loadedTabs.length}`, `Tabs found: ${loadedTabs.length}`), "success");
     } catch (err: any) {
       console.error(err);
-      addLog(`Error al conectar con la hoja: ${err.message}`, "error");
-      setSheetError(err.message || "Error al conectar con la hoja de cálculo. Verifica permisos de acceso.");
+      addLog(dos(`Error al conectar con la hoja: ${err.message}`, `Couldn't connect to the sheet: ${err.message}`), "error");
+      setSheetError(err.message || dos("Error al conectar con la hoja de cálculo. Verifica permisos de acceso.", "Couldn't connect to the spreadsheet. Check its sharing permissions."));
     } finally {
       setIsLoadingSheet(false);
     }
@@ -793,7 +799,7 @@ export default function App() {
 
     setIsLoadingSheet(true);
     setSheetError(null);
-    addLog(`Recuperando filas de la pestaña: "${tabName}"...`, "info");
+    addLog(dos(`Recuperando filas de la pestaña: "${tabName}"...`, `Reading rows from tab "${tabName}"...`), "info");
 
     if (user?.isGuest) {
       setTimeout(() => {
@@ -814,7 +820,7 @@ export default function App() {
     }
 
     try {
-      if (!token) throw new Error("Sesión OAuth expirada.");
+      if (!token) throw new Error(tx("Sesión OAuth expirada.", "Your Google session expired."));
       const { recipients: loadedRecipients, headers: loadedHeaders } =
         await fetchSpreadsheetRecipients(
           spreadsheetId,
@@ -852,12 +858,12 @@ export default function App() {
         }
       }
 
-      addLog(`¡Se cargaron correctamente ${loadedRecipients.length} destinatarios del Sheet!`, "success");
-      triggerBanner("success", `¡Se cargaron ${loadedRecipients.length} filas desde la pestaña "${tabName}"!`);
+      addLog(dos(`¡Se cargaron correctamente ${loadedRecipients.length} destinatarios del Sheet!`, `Recipients loaded from the sheet: ${loadedRecipients.length}`), "success");
+      triggerBanner("success", dos(`¡Se cargaron ${loadedRecipients.length} filas desde la pestaña "${tabName}"!`, `Rows loaded from tab "${tabName}": ${loadedRecipients.length}`));
     } catch (err: any) {
       console.error(err);
-      addLog(`Error en el volcado de destinatarios: ${err.message}`, "error");
-      setSheetError(err.message || "No se pudieron obtener las filas de la hoja.");
+      addLog(dos(`Error en el volcado de destinatarios: ${err.message}`, `Couldn't load recipients: ${err.message}`), "error");
+      setSheetError(err.message || dos("No se pudieron obtener las filas de la hoja.", "Couldn't read the sheet rows."));
     } finally {
       setIsLoadingSheet(false);
     }
@@ -873,13 +879,13 @@ export default function App() {
   // Handle PDF file selection and read as Base64 helper
   const handleFileChange = (file: File) => {
     if (file.type !== "application/pdf") {
-      setPdfError("Solo se admiten archivos PDF estándar.");
+      setPdfError(dos("Solo se admiten archivos PDF estándar.", "Only standard PDF files are supported."));
       return;
     }
     setPdfError(null);
     setPdfFile(file);
     setPages([]); // Clear old segment pages to ensure fresh start
-    addLog(`Cargado archivo local: ${file.name} (${(file.size / (1024 * 1024)).toFixed(2)} MB)`, "info");
+    addLog(dos(`Cargado archivo local: ${file.name} (${(file.size / (1024 * 1024)).toFixed(2)} MB)`, `Local file loaded: ${file.name} (${(file.size / (1024 * 1024)).toFixed(2)} MB)`), "info");
 
     const reader = new FileReader();
     reader.onload = async () => {
@@ -891,7 +897,7 @@ export default function App() {
       await handleSplitPDF(base64);
     };
     reader.onerror = () => {
-      setPdfError("Error al leer el archivo PDF.");
+      setPdfError(dos("Error al leer el archivo PDF.", "Couldn't read the PDF file."));
     };
     reader.readAsDataURL(file);
   };
@@ -900,14 +906,14 @@ export default function App() {
   const handleSplitPDF = async (customBase64?: string) => {
     const activeBase64 = customBase64 || pdfBase64;
     if (!activeBase64) {
-      setPdfError("Por favor selecciona un archivo PDF exportado desde Canva.");
+      setPdfError(dos("Por favor selecciona un archivo PDF exportado desde Canva.", "Select a PDF file exported from Canva."));
       return;
     }
 
     setIsSplitting(true);
     setPdfError(null);
     setPages([]);
-    addLog("Iniciando segmentación de alta velocidad para separar páginas individuales del PDF...", "info");
+    addLog(dos("Iniciando segmentación de alta velocidad para separar páginas individuales del PDF...", "Splitting the PDF into single pages..."), "info");
 
     try {
       const response = await fetch("/api/split-pdf", {
@@ -921,7 +927,7 @@ export default function App() {
 
       if (!response.ok) {
         const errorData = await response.json().catch(() => ({}));
-        throw new Error(errorData.error || "Error al procesar el PDF.");
+        throw new Error(errorData.error || tx("Error al procesar el PDF.", "Couldn't process the PDF."));
       }
 
       const jsonRes = await response.json();
@@ -940,8 +946,8 @@ export default function App() {
       }));
 
       setPages(mappedPages);
-      addLog(`¡Páginas extraídas correctamente! Total: ${mappedPages.length} certificados.`, "success");
-      triggerBanner("success", `¡PDF dividido en ${mappedPages.length} hojas individuales!`);
+      addLog(dos(`¡Páginas extraídas correctamente! Total: ${mappedPages.length} certificados.`, `Pages extracted. Total certificates: ${mappedPages.length}.`), "success");
+      triggerBanner("success", dos(`¡PDF dividido en ${mappedPages.length} hojas individuales!`, `PDF split. Single pages: ${mappedPages.length}`));
 
       // Auto-trigger Gemini AI scanning on the newly segmented pages!
       setTimeout(() => {
@@ -949,8 +955,8 @@ export default function App() {
       }, 500);
     } catch (err: any) {
       console.error(err);
-      addLog(`Fallo al dividir el PDF: ${err.message}`, "error");
-      setPdfError(err.message || "Error al dividir el documento PDF en páginas individuales.");
+      addLog(dos(`Fallo al dividir el PDF: ${err.message}`, `Couldn't split the PDF: ${err.message}`), "error");
+      setPdfError(err.message || dos("Error al dividir el documento PDF en páginas individuales.", "Couldn't split the PDF into single pages."));
     } finally {
       setIsSplitting(false);
     }
@@ -960,20 +966,20 @@ export default function App() {
   const handleCanvaDirectConnect = async () => {
     const designId = extractCanvaDesignId(canvaUrlOrId);
     if (!designId) {
-      triggerBanner("error", "URL o ID de diseño Canva no reconocido.");
-      addLog("Error: El formato de URL o ID ingresado para Canva no es correcto.", "error");
+      triggerBanner("error", dos("URL o ID de diseño Canva no reconocido.", "Canva design URL or ID not recognized."));
+      addLog(dos("Error: El formato de URL o ID ingresado para Canva no es correcto.", "Error: the Canva URL or ID format is not valid."), "error");
       return;
     }
 
     if (!canvaToken.trim()) {
-      triggerBanner("error", "Requiere ingresar tu Canva Token.");
-      addLog("Error: Para conectar en vivo requieres un Canva Access Token.", "error");
+      triggerBanner("error", dos("Requiere ingresar tu Canva Token.", "Enter your Canva token."));
+      addLog(dos("Error: Para conectar en vivo requieres un Canva Access Token.", "Error: a Canva access token is required to connect."), "error");
       return;
     }
 
     setIsConnectingCanva(true);
-    addLog(`Conectando con Canva para exportar diseño ID [${designId}]...`, "info");
-    addLog("Generando exportación asíncrona de PDF oficial de Canva Connect API...", "warning");
+    addLog(dos(`Conectando con Canva para exportar diseño ID [${designId}]...`, `Connecting to Canva to export design ID [${designId}]...`), "info");
+    addLog(dos("Generando exportación asíncrona de PDF oficial de Canva Connect API...", "Requesting the PDF export from the Canva Connect API..."), "warning");
 
     try {
       const res = await fetch("/api/canva/export-design", {
@@ -990,18 +996,18 @@ export default function App() {
 
       if (!res.ok) {
         const errorData = await res.json().catch(() => ({}));
-        throw new Error(errorData.error || "Fallo inesperado de conexión con Canva API");
+        throw new Error(errorData.error || tx("Fallo inesperado de conexión con Canva API", "Unexpected Canva API connection error"));
       }
 
       const { pdfBase64: fetchedBase64 } = await res.json();
-      addLog("¡Canva PDF descargado correctamente a nuestro servidor!", "success");
+      addLog(dos("¡Canva PDF descargado correctamente a nuestro servidor!", "Canva PDF downloaded to our server."), "success");
 
       // Auto trigger splitter on this newly downloaded Canva PDF base64!
       await handleSplitPDF(fetchedBase64);
     } catch (err: any) {
       console.error(err);
-      addLog(`Error en Canva Direct: ${err.message}`, "error");
-      triggerBanner("error", err.message || "Fallo al conectar o descargar de tu cuenta de Canva.");
+      addLog(dos(`Error en Canva Direct: ${err.message}`, `Canva error: ${err.message}`), "error");
+      triggerBanner("error", err.message || dos("Fallo al conectar o descargar de tu cuenta de Canva.", "Couldn't connect to or download from your Canva account."));
     } finally {
       setIsConnectingCanva(false);
     }
@@ -1029,16 +1035,16 @@ export default function App() {
     for (const evento of resultado.eventos) {
       if (evento.tipo === "homonimo") {
         addLog(
-          `[Revisión manual] Página ${evento.pageIndex}: "${evento.extractedName}" coincide con más de un destinatario con el mismo nombre en la hoja (homónimos); asígnalo manualmente.`,
+          dos(`[Revisión manual] Página ${evento.pageIndex}: "${evento.extractedName}" coincide con más de un destinatario con el mismo nombre en la hoja (homónimos); asígnalo manualmente.`, `[Manual review] Page ${evento.pageIndex}: "${evento.extractedName}" matches more than one recipient with the same name in the sheet; assign it manually.`),
           "warning"
         );
       } else if (evento.tipo === "coincidencia") {
         addLog(
-          `[Coincidencia] Página ${evento.pageIndex}: "${evento.extractedName}" -> ${evento.recipientName} (${Math.round(evento.score * 100)}% similitud)`,
+          dos(`[Coincidencia] Página ${evento.pageIndex}: "${evento.extractedName}" -> ${evento.recipientName} (${Math.round(evento.score * 100)}% similitud)`, `[Match] Page ${evento.pageIndex}: "${evento.extractedName}" -> ${evento.recipientName} (${Math.round(evento.score * 100)}% similarity)`),
           "success"
         );
       } else {
-        addLog(`[Sin coincidencia] Página ${evento.pageIndex}: "${evento.extractedName}" no tiene un destinatario compatible en la hoja.`, "warning");
+        addLog(dos(`[Sin coincidencia] Página ${evento.pageIndex}: "${evento.extractedName}" no tiene un destinatario compatible en la hoja.`, `[No match] Page ${evento.pageIndex}: "${evento.extractedName}" has no matching recipient in the sheet.`), "warning");
       }
     }
     return { pages: resultado.pages, matchedCount: resultado.matchedCount, needsReviewCount: resultado.needsReviewCount };
@@ -1062,19 +1068,19 @@ export default function App() {
 
     const totalToScan = pagesToScan.filter((p) => p.needsScan).length;
     if (totalToScan === 0) {
-      addLog("Todos los nombres han sido extraídos previamente. Iniciando cruce y emparejamiento inteligente de forma local con la lista del Google Sheet...", "info");
+      addLog(dos("Todos los nombres han sido extraídos previamente. Iniciando cruce y emparejamiento inteligente de forma local con la lista del Google Sheet...", "All names were already extracted. Matching them with the Google Sheet list..."), "info");
 
       const { pages: updatedPages, matchedCount, needsReviewCount } = sincronizarEmparejamiento(activePages, activeRecipients);
 
       setPages(updatedPages);
-      const sufijoRevision = needsReviewCount > 0 ? ` (${needsReviewCount} necesitan revisión manual por homónimos)` : "";
-      triggerBanner("success", `¡Cruce de datos completado! Se emparejaron ${matchedCount} de ${activePages.length} certificados.${sufijoRevision}`);
+      const sufijoRevision = needsReviewCount > 0 ? dos(` (${needsReviewCount} necesitan revisión manual por homónimos)`, ` (need manual review because of repeated names: ${needsReviewCount})`) : dos("", "");
+      triggerBanner("success", dos(`¡Cruce de datos completado! Se emparejaron ${matchedCount} de ${activePages.length} certificados.${sufijoRevision.es}`, `Matching done. Certificates matched: ${matchedCount} of ${activePages.length}.${sufijoRevision.en}`));
       return;
     }
 
     setIsProcessingAI(true);
     setAiStepProgress(0);
-    addLog(`Iniciando escaneo con IA (Gemini 3.5 Flash) de ${totalToScan} certificados pendientes...`, "warning");
+    addLog(dos(`Iniciando escaneo con IA (Gemini 3.5 Flash) de ${totalToScan} certificados pendientes...`, `Starting AI scan (Gemini 3.5 Flash). Pending certificates: ${totalToScan}...`), "warning");
 
     const currentPages = [...activePages];
 
@@ -1176,7 +1182,7 @@ export default function App() {
       const page = currentPages[i];
       scannedCount++;
       setAiStepProgress(scannedCount);
-      addLog(`[HOLA ${page.pageIndex}] Analizando certificado e identificando nombre... (${scannedCount}/${totalToScan})`, "info");
+      addLog(dos(`[HOJA ${page.pageIndex}] Analizando certificado e identificando nombre... (${scannedCount}/${totalToScan})`, `[PAGE ${page.pageIndex}] Reading the certificate name... (${scannedCount}/${totalToScan})`), "info");
 
       let name = "UNKNOWN";
       let success = false;
@@ -1191,7 +1197,7 @@ export default function App() {
           let pacingDelay = 4300; 
           if (attempt > 1) {
             pacingDelay = 6000 * attempt; // exponentially backed off delay on retries
-            addLog(`[RETRY] Reintentando página ${page.pageIndex} (Intento ${attempt}/3) en ${pacingDelay / 1000}s...`, "warning");
+            addLog(dos(`[RETRY] Reintentando página ${page.pageIndex} (Intento ${attempt}/3) en ${pacingDelay / 1000}s...`, `[RETRY] Retrying page ${page.pageIndex} (attempt ${attempt}/3) in ${pacingDelay / 1000}s...`), "warning");
           } else if (scannedCount === 1) {
             pacingDelay = 0; // immediate request for the very first page
           }
@@ -1216,7 +1222,7 @@ export default function App() {
 
           if (!res.ok) {
             const errData = await res.json().catch(() => ({}));
-            throw new Error(errData.error || "Error al conectar con la Inteligencia Artificial.");
+            throw new Error(errData.error || tx("Error al conectar con la Inteligencia Artificial.", "Couldn't reach the AI service."));
           }
 
           const data = await res.json();
@@ -1224,7 +1230,7 @@ export default function App() {
           page.base64 = data.base64 || page.base64 || "";
           success = true;
         } catch (err: any) {
-          lastErrorMessage = err.message || "Fallo inesperado al analizar la página.";
+          lastErrorMessage = err.message || tx("Fallo inesperado al analizar la página.", "Unexpected error while analyzing the page.");
           console.warn(`Attempt ${attempt} failed for page ${page.pageIndex}:`, lastErrorMessage);
           
           if (lastErrorMessage.toLowerCase().includes("quota") || lastErrorMessage.toLowerCase().includes("429") || lastErrorMessage.toLowerCase().includes("limit") || lastErrorMessage.toLowerCase().includes("exhausted")) {
@@ -1244,24 +1250,24 @@ export default function App() {
           extractedName: name,
           matchedRecipient: best,
           status: isKnown ? "success" : "error",
-          errorMessage: isKnown ? null : "No se pudo identificar un nombre claro con Inteligencia Artificial.",
+          errorMessage: isKnown ? null : dos("No se pudo identificar un nombre claro con Inteligencia Artificial.", "The AI couldn't find a clear name."),
         };
 
         if (isKnown) {
           if (best) {
-            addLog(`[HOLA ${page.pageIndex}] Extraído: [${name}] -> Emparejado (${Math.round(score * 100)}% sim) con ${best.name}.`, "success");
+            addLog(dos(`[HOJA ${page.pageIndex}] Extraído: [${name}] -> Emparejado (${Math.round(score * 100)}% sim) con ${best.name}.`, `[PAGE ${page.pageIndex}] Extracted: [${name}] -> Matched (${Math.round(score * 100)}% sim) with ${best.name}.`), "success");
           } else {
-            addLog(`[HOLA ${page.pageIndex}] Extraído: [${name}] -> Sin coincidencia en el Sheet.`, "warning");
+            addLog(dos(`[HOJA ${page.pageIndex}] Extraído: [${name}] -> Sin coincidencia en el Sheet.`, `[PAGE ${page.pageIndex}] Extracted: [${name}] -> No match in the sheet.`), "warning");
           }
         } else {
-          addLog(`[HOLA ${page.pageIndex}] No se ha podido reconocer ningún nombre legible en esta página.`, "error");
+          addLog(dos(`[HOJA ${page.pageIndex}] No se ha podido reconocer ningún nombre legible en esta página.`, `[PAGE ${page.pageIndex}] No readable name found on this page.`), "error");
         }
       } else {
-        addLog(`[HOLA ${page.pageIndex}] Falló tras 3 intentos con IA: ${lastErrorMessage}`, "error");
+        addLog(dos(`[HOJA ${page.pageIndex}] Falló tras 3 intentos con IA: ${lastErrorMessage}`, `[PAGE ${page.pageIndex}] Failed after 3 AI attempts: ${lastErrorMessage}`), "error");
         currentPages[i] = {
           ...page,
           status: "error",
-          errorMessage: lastErrorMessage || "La IA falló tras múltiples reintentos.",
+          errorMessage: lastErrorMessage || dos("La IA falló tras múltiples reintentos.", "The AI failed after several attempts."),
         };
       }
 
@@ -1272,14 +1278,14 @@ export default function App() {
     // Final step (A.1): este es el pase que de verdad FIJA el emparejamiento de esta rama —
     // uno-a-uno sobre TODAS las paginas a la vez, nunca pagina por pagina de forma independiente,
     // y sin asignar a ciegas cuando el mejor candidato es un homonimo.
-    addLog("Sincronizando de forma masiva los resultados de la IA con la lista de Google Sheet...", "info");
+    addLog(dos("Sincronizando de forma masiva los resultados de la IA con la lista de Google Sheet...", "Matching the AI results with the Google Sheet list..."), "info");
     const { pages: finalPages, matchedCount, needsReviewCount } = sincronizarEmparejamiento(currentPages, activeRecipients);
 
     setPages(finalPages);
     setIsProcessingAI(false);
-    const sufijoRevision = needsReviewCount > 0 ? ` ${needsReviewCount} necesitan revisión manual por homónimos.` : "";
-    addLog(`Análisis e inteligente emparejado de nombres finalizado. Total emparejados: ${matchedCount} de ${finalPages.length}.${sufijoRevision}`, "success");
-    triggerBanner("success", `¡Filtrado finalizado! Se emparejaron ${matchedCount} certificados.${sufijoRevision}`);
+    const sufijoRevision = needsReviewCount > 0 ? dos(` ${needsReviewCount} necesitan revisión manual por homónimos.`, ` Need manual review because of repeated names: ${needsReviewCount}.`) : dos("", "");
+    addLog(dos(`Análisis e inteligente emparejado de nombres finalizado. Total emparejados: ${matchedCount} de ${finalPages.length}.${sufijoRevision.es}`, `Name analysis and matching finished. Matched: ${matchedCount} of ${finalPages.length}.${sufijoRevision.en}`), "success");
+    triggerBanner("success", dos(`¡Filtrado finalizado! Se emparejaron ${matchedCount} certificados.${sufijoRevision.es}`, `Done. Certificates matched: ${matchedCount}.${sufijoRevision.en}`));
   };
 
   // Perform a manual pairing update for a specific page
@@ -1298,8 +1304,8 @@ export default function App() {
       const otraPagina = paginaConFilaAsignada(pages, pageIndex, rowIndex);
       if (otraPagina) {
         const matched = recipients.find((r) => r.originalRowIndex === rowIndex) || null;
-        const mensaje = `No se puede asignar: "${matched?.name ?? "este destinatario"}" ya está asignado a la página ${otraPagina.pageIndex}. Desasócialo primero.`;
-        addLog(`[HOLA ${pageIndex}] ${mensaje}`, "error");
+        const mensaje = dos(`No se puede asignar: "${matched?.name ?? "este destinatario"}" ya está asignado a la página ${otraPagina.pageIndex}. Desasócialo primero.`, `Can't assign: "${matched?.name ?? "this recipient"}" is already assigned to page ${otraPagina.pageIndex}. Unassign it first.`);
+        addLog(dos(`[HOJA ${pageIndex}] ${mensaje.es}`, `[PAGE ${pageIndex}] ${mensaje.en}`), "error");
         triggerBanner("error", mensaje);
         return;
       }
@@ -1308,13 +1314,13 @@ export default function App() {
     const updated = pages.map((p) => {
       if (p.pageIndex === pageIndex) {
         if (recipientRowIndex === "__none__") {
-          addLog(`[HOLA ${pageIndex}] Desasociado manualmente del destinatario anterior.`, "info");
+          addLog(dos(`[HOJA ${pageIndex}] Desasociado manualmente del destinatario anterior.`, `[PAGE ${pageIndex}] Manually unassigned from the previous recipient.`), "info");
           return { ...p, matchedRecipient: null };
         }
         const rowIndex = Number(recipientRowIndex);
         const matched = recipients.find((r) => r.originalRowIndex === rowIndex) || null;
         if (matched) {
-          addLog(`[HOLA ${pageIndex}] Asociado manualmente con ${matched.name}.`, "success");
+          addLog(dos(`[HOJA ${pageIndex}] Asociado manualmente con ${matched.name}.`, `[PAGE ${pageIndex}] Manually assigned to ${matched.name}.`), "success");
         }
         return { ...p, matchedRecipient: matched };
       }
@@ -1326,19 +1332,22 @@ export default function App() {
   // Create ZIP of all renamed pages and trigger direct download
   const handleDownloadZIPProducts = async () => {
     if (pages.length === 0) {
-      triggerBanner("error", "No hay páginas de certificado disponibles para descargar.");
+      triggerBanner("error", dos("No hay páginas de certificado disponibles para descargar.", "There are no certificate pages to download."));
       return;
     }
 
     const pendingPagesCount = pages.filter((p) => p.status === "idle" || p.status === "analyzing").length;
     if (pendingPagesCount > 0) {
       const confirmDownload = window.confirm(
-        `Atención: Hay ${pendingPagesCount} certificados que aún no han sido analizados por la Inteligencia Artificial.\n\nSi descargas ahora, estos archivos se guardarán con nombres genéricos ("Pagina_X.pdf").\n\n¿Deseas descargar el ZIP de todas formas?`
+        tx(
+          `Atención: Hay ${pendingPagesCount} certificados que aún no han sido analizados por la Inteligencia Artificial.\n\nSi descargas ahora, estos archivos se guardarán con nombres genéricos ("Pagina_X.pdf").\n\n¿Deseas descargar el ZIP de todas formas?`,
+          `Certificates the AI has not analyzed yet: ${pendingPagesCount}.\n\nIf you download now, those files will get generic names ("Pagina_X.pdf").\n\nDownload the ZIP anyway?`
+        )
       );
       if (!confirmDownload) return;
     }
 
-    addLog("Comenzando consolidación y compresión de certificados procesados...", "info");
+    addLog(dos("Comenzando consolidación y compresión de certificados procesados...", "Packing and compressing the certificates..."), "info");
 
     const updatedPages = [...pages];
     const missingBase64Pages = updatedPages.filter((p) => !p.base64);
@@ -1346,12 +1355,12 @@ export default function App() {
     if (missingBase64Pages.length > 0) {
       const currentSessionId = sessionIdRef.current || sessionId;
       if (!currentSessionId) {
-        triggerBanner("error", "La sesión del PDF ha expirado o no es válida. Por favor, selecciona y carga el archivo PDF nuevamente.");
-        addLog("Error: El identificador de la sesión PDF ha expirado.", "error");
+        triggerBanner("error", dos("La sesión del PDF ha expirado o no es válida. Por favor, selecciona y carga el archivo PDF nuevamente.", "The PDF session expired or is not valid. Select and upload the PDF file again."));
+        addLog(dos("Error: El identificador de la sesión PDF ha expirado.", "Error: the PDF session expired."), "error");
         return;
       }
 
-      addLog(`Descargando en paralelo datos PDF de alta resolución para ${missingBase64Pages.length} certificados faltantes desde el servidor...`, "warning");
+      addLog(dos(`Descargando en paralelo datos PDF de alta resolución para ${missingBase64Pages.length} certificados faltantes desde el servidor...`, `Downloading missing certificates from the server: ${missingBase64Pages.length}...`), "warning");
       try {
         const promises = updatedPages.map(async (p, idx) => {
           if (!p.base64) {
@@ -1369,7 +1378,7 @@ export default function App() {
             });
             if (!res.ok) {
               const errData = await res.json().catch(() => ({}));
-              throw new Error(errData.error || `Error al recuperar la página ${p.pageIndex}`);
+              throw new Error(errData.error || tx(`Error al recuperar la página ${p.pageIndex}`, `Couldn't get page ${p.pageIndex}`));
             }
             const data = await res.json();
             updatedPages[idx] = { ...p, base64: data.base64 };
@@ -1377,11 +1386,11 @@ export default function App() {
         });
         await Promise.all(promises);
         setPages(updatedPages);
-        addLog("¡Todos los datos estructurados consolidados con éxito!", "success");
+        addLog(dos("¡Todos los datos estructurados consolidados con éxito!", "All certificates are ready."), "success");
       } catch (err: any) {
         console.error(err);
-        addLog(`Error al preparar el ZIP de descargas: ${err.message}`, "error");
-        triggerBanner("error", "Fallo al pre-cargar páginas del PDF.");
+        addLog(dos(`Error al preparar el ZIP de descargas: ${err.message}`, `Couldn't prepare the ZIP: ${err.message}`), "error");
+        triggerBanner("error", dos("Fallo al pre-cargar páginas del PDF.", "Couldn't load the PDF pages."));
         return;
       }
     }
@@ -1427,12 +1436,12 @@ export default function App() {
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
-      addLog(`¡Descarga ZIP ejecutada! Se empaquetaron con éxito ${count} certificados ordenados.`, "success");
-      triggerBanner("success", `¡Se ha descargado correctamente un archivo ZIP con ${count} certificados ordenados!`);
+      addLog(dos(`¡Descarga ZIP ejecutada! Se empaquetaron con éxito ${count} certificados ordenados.`, `ZIP downloaded. Certificates included: ${count}.`), "success");
+      triggerBanner("success", dos(`¡Se ha descargado correctamente un archivo ZIP con ${count} certificados ordenados!`, `ZIP file downloaded. Certificates included: ${count}`));
     } catch (err: any) {
       console.error(err);
-      addLog(`Error al compilar el ZIP: ${err.message}`, "error");
-      triggerBanner("error", "Error al compilar el paquete ZIP.");
+      addLog(dos(`Error al compilar el ZIP: ${err.message}`, `Couldn't build the ZIP: ${err.message}`), "error");
+      triggerBanner("error", dos("Error al compilar el paquete ZIP.", "Couldn't build the ZIP file."));
     }
   };
 
@@ -1445,7 +1454,7 @@ export default function App() {
   const handleSendEmails = () => {
     const matchedCount = pages.filter((p) => p.matchedRecipient !== null).length;
     if (matchedCount === 0) {
-      triggerBanner("error", "No hay certificados asociados a correos válidos para enviar.");
+      triggerBanner("error", dos("No hay certificados asociados a correos válidos para enviar.", "No certificates are matched to valid emails."));
       return;
     }
     setConfirmandoEnvio(true);
@@ -1455,12 +1464,12 @@ export default function App() {
     setConfirmandoEnvio(false);
     const matchedCount = pages.filter((p) => p.matchedRecipient !== null).length;
     if (matchedCount === 0) {
-      triggerBanner("error", "No hay certificados asociados a correos válidos para enviar.");
+      triggerBanner("error", dos("No hay certificados asociados a correos válidos para enviar.", "No certificates are matched to valid emails."));
       return;
     }
 
     setIsDelivering(true);
-    addLog(`Despachando masivamente ${matchedCount} certificados mediante la API oficial de Gmail...`, "warning");
+    addLog(dos(`Despachando masivamente ${matchedCount} certificados mediante la API oficial de Gmail...`, `Sending certificates through the official Gmail API: ${matchedCount}...`), "warning");
     const updatedPages = [...pages];
 
     if (user?.isGuest) {
@@ -1548,8 +1557,8 @@ export default function App() {
       loteId = dataLote.loteId;
     } catch (err: any) {
       console.error("Error al iniciar el lote de envío:", err);
-      addLog(`Error al validar tu lote de envío: ${err.message}`, "error");
-      triggerBanner("error", "No se pudo validar tu lote de envío. Intenta de nuevo.");
+      addLog(dos(`Error al validar tu lote de envío: ${err.message}`, `Couldn't validate your batch: ${err.message}`), "error");
+      triggerBanner("error", dos("No se pudo validar tu lote de envío. Intenta de nuevo.", "We couldn't validate your batch. Try again."));
       setIsDelivering(false);
       return;
     }
@@ -1606,7 +1615,7 @@ export default function App() {
 
         if (!res.ok) {
           const errData = await res.json().catch(() => ({}));
-          throw new Error(errData.error || "Fallo en la llamada a la API de Gmail");
+          throw new Error(errData.error || tx("Fallo en la llamada a la API de Gmail", "Gmail API call failed"));
         }
 
         updatedPages[i] = {
@@ -1614,14 +1623,14 @@ export default function App() {
           status: "sent",
           errorMessage: null,
         };
-        addLog(`[CERTIFICADO ENVIADO] Despachado con éxito a ${recipient.name} (${recipient.email})`, "success");
+        addLog(dos(`[CERTIFICADO ENVIADO] Despachado con éxito a ${recipient.name} (${recipient.email})`, `[CERTIFICATE SENT] Sent to ${recipient.name} (${recipient.email})`), "success");
       } catch (err: any) {
         console.error(`Error sending email for page ${page.pageIndex}:`, err);
-        addLog(`[ERROR ENVÍO] Falló la entrega a ${page.matchedRecipient.name}: ${err.message}`, "error");
+        addLog(dos(`[ERROR ENVÍO] Falló la entrega a ${page.matchedRecipient.name}: ${err.message}`, `[SEND ERROR] Delivery to ${page.matchedRecipient.name} failed: ${err.message}`), "error");
         updatedPages[i] = {
           ...page,
           status: "send_error",
-          errorMessage: err.message || "No se pudo enviar el correo de Gmail.",
+          errorMessage: err.message || dos("No se pudo enviar el correo de Gmail.", "The Gmail message couldn't be sent."),
         };
       }
 
@@ -1630,8 +1639,8 @@ export default function App() {
 
     setIsDelivering(false);
     const successCount = updatedPages.filter((p) => p.status === "sent").length;
-    addLog(`Resumen final: ${successCount} correos despachados con éxito.`, "success");
-    triggerBanner("success", `¡Proceso completado! Se enviaron con éxito ${successCount} correos de Gmail.`);
+    addLog(dos(`Resumen final: ${successCount} correos despachados con éxito.`, `Summary. Emails sent: ${successCount}.`), "success");
+    triggerBanner("success", dos(`¡Proceso completado! Se enviaron con éxito ${successCount} correos de Gmail.`, `Done! Gmail messages sent: ${successCount}.`));
     fetchCuenta(); // Tarea 10: el saldo/vencimiento se refresca despues de cada lote.
   };
 
@@ -1805,7 +1814,7 @@ export default function App() {
             ) : (
               <AlertCircle className="w-5 h-5 text-rose-400 shrink-0" />
             )}
-            <span className="text-xs font-semibold">{banner.msg}</span>
+            <span className="text-xs font-semibold">{verTexto(banner.msg, language)}</span>
           </motion.div>
         )}
       </AnimatePresence>
@@ -1832,21 +1841,22 @@ export default function App() {
             >
               <div className="flex items-center gap-2 mb-1">
                 <Mail className="w-5 h-5 text-indigo-500 shrink-0" />
-                <h2 className="text-sm font-extrabold">Confirma el envío antes de continuar</h2>
+                <h2 className="text-sm font-extrabold">{tx("Confirma el envío antes de continuar", "Confirm the send before continuing")}</h2>
               </div>
               <p className="text-xs text-slate-500 mb-4">
-                Revisa que cada certificado vaya al correo correcto (Términos y Condiciones, sección 13.3). Esta lista
-                es definitiva: al confirmar se envían{" "}
-                <strong>{pages.filter((p) => p.matchedRecipient !== null).length}</strong> correos reales desde tu
-                cuenta de Gmail.
+                {tx(
+                  "Revisa que cada certificado vaya al correo correcto (Términos y Condiciones, sección 13.3). Esta lista es definitiva. Correos reales que se enviarán desde tu cuenta de Gmail al confirmar:",
+                  "Check that each certificate goes to the right email (Terms and Conditions, section 13.3). This list is final. Real emails that will be sent from your Gmail account when you confirm:"
+                )}{" "}
+                <strong>{pages.filter((p) => p.matchedRecipient !== null).length}</strong>.
               </p>
               <div className="overflow-y-auto flex-1 border border-dashed border-slate-500/30 rounded-lg mb-4">
                 <table className="w-full text-left text-[11px]">
                   <thead className="sticky top-0 bg-[#16181D] text-[9px] uppercase text-slate-400">
                     <tr>
-                      <th className="p-2 pl-3">Página</th>
-                      <th className="p-2">Destinatario</th>
-                      <th className="p-2 pr-3">Correo</th>
+                      <th className="p-2 pl-3">{tx("Página", "Page")}</th>
+                      <th className="p-2">{tx("Destinatario", "Recipient")}</th>
+                      <th className="p-2 pr-3">{tx("Correo", "Email")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1865,19 +1875,19 @@ export default function App() {
               <div className="flex gap-3 justify-end shrink-0">
                 <button
                   onClick={() => {
-                    addLog("Envío masivo abortado por el usuario.", "warning");
+                    addLog(dos("Envío masivo abortado por el usuario.", "Bulk send canceled by the user."), "warning");
                     setConfirmandoEnvio(false);
                   }}
                   className="px-4 py-2 rounded-lg text-xs font-bold border border-[#2D2F36] hover:bg-white/5 transition-colors"
                 >
-                  Cancelar
+                  {tx("Cancelar", "Cancel")}
                 </button>
                 <button
                   onClick={ejecutarEnvioMasivoConfirmado}
                   className="px-4 py-2 rounded-lg text-xs font-bold bg-gradient-to-r from-[#2563EB] to-[#8B5CF6] text-white flex items-center gap-1.5 hover:opacity-95 transition-opacity"
                 >
                   <Send className="w-3.5 h-3.5" />
-                  Confirmar y enviar
+                  {tx("Confirmar y enviar", "Confirm and send")}
                 </button>
               </div>
             </motion.div>
@@ -2084,7 +2094,7 @@ export default function App() {
             <div className={`flex items-center gap-2.5 px-3 py-1 rounded-md transform scale-95 origin-right ${isDark ? "bg-[#1A1D24] border border-[#2D2F36]" : "bg-gray-50 border border-gray-200"}`}>
               {user.photoURL && <img src={user.photoURL} referrerPolicy="no-referrer" className="w-4 h-4 rounded-full" alt="User" />}
               <span className="text-[10px] font-mono font-medium max-w-[100px] truncate">{user.displayName}</span>
-              <button onClick={handleLogout} title="Cerrar sesión" className="text-slate-400 hover:text-rose-400 p-0.5">
+              <button onClick={handleLogout} title={tx("Cerrar sesión", "Sign out")} className="text-slate-400 hover:text-rose-400 p-0.5">
                 <LogOut className="w-3.5 h-3.5" />
               </button>
             </div>
@@ -2134,16 +2144,16 @@ export default function App() {
             <div className="bg-[#16181D] border border-[#2D2F36] rounded-xl p-4 flex flex-col gap-3.5">
               <div className="flex items-center gap-2 pb-2.5 border-b border-[#2D2F36]">
                 <FileSpreadsheet className="w-4 h-4 text-[#60A5FA]" />
-                <h3 className="text-xs font-bold text-white uppercase tracking-wider font-mono">1. Destinatarios (G-Sheets)</h3>
+                <h3 className="text-xs font-bold text-white uppercase tracking-wider font-mono">{tx("1. Destinatarios (G-Sheets)", "1. Recipients (G-Sheets)")}</h3>
               </div>
 
               <div className="flex flex-col gap-2.5">
                 <div className="flex flex-col gap-1">
-                  <span className="text-[10px] text-[#9CA3AF] uppercase font-semibold">Enlace del Google Sheet:</span>
+                  <span className="text-[10px] text-[#9CA3AF] uppercase font-semibold">{tx("Enlace del Google Sheet:", "Google Sheet link:")}</span>
                   <div className="flex gap-1.5">
                     <input
                       type="text"
-                      placeholder="Pegar link del navegador..."
+                      placeholder={tx("Pegar link del navegador...", "Paste the browser link...")}
                       value={spreadsheetUrl}
                       onChange={(e) => setSpreadsheetUrl(e.target.value)}
                       className="flex-1 bg-[#0B0C0E] border border-[#2D2F36] rounded px-2.5 py-1.5 text-xs text-white placeholder-slate-600 focus:outline-none focus:border-[#8B5CF6] font-sans"
@@ -2161,14 +2171,14 @@ export default function App() {
                 {sheetError && (
                   <div className="bg-[#1C0606] border border-rose-900/40 text-rose-300 text-[10px] p-2 rounded flex items-start gap-1">
                     <AlertCircle className="w-3.5 h-3.5 shrink-0 text-rose-400" />
-                    <span>{sheetError}</span>
+                    <span>{verTexto(sheetError, language)}</span>
                   </div>
                 )}
 
                 {tabs.length > 0 && (
                   <div className="space-y-2 border-t border-[#2D2F36] pt-2">
                     <div className="flex flex-col gap-1">
-                      <span className="text-[10px] text-[#9CA3AF] uppercase font-semibold">Seleccionar pestaña:</span>
+                      <span className="text-[10px] text-[#9CA3AF] uppercase font-semibold">{tx("Seleccionar pestaña:", "Select tab:")}</span>
                       <select
                         value={selectedTab}
                         onChange={(e) => setSelectedTab(e.target.value)}
@@ -2184,11 +2194,11 @@ export default function App() {
 
                     {headers.length > 0 && (
                       <div className="bg-[#0B0C0E] p-2.5 rounded border border-[#2D2F36] space-y-2 text-xs">
-                        <span className="text-[10px] font-bold text-[#9CA3AF] block uppercase tracking-wider">Mapeo de Datos</span>
+                        <span className="text-[10px] font-bold text-[#9CA3AF] block uppercase tracking-wider">{tx("Mapeo de Datos", "Data mapping")}</span>
                         
                         <div className="space-y-1.5">
                           <div className="flex flex-col gap-0.5">
-                            <label className="text-[9px] text-slate-400 font-mono">COLUMNA DE NOMBRE:</label>
+                            <label className="text-[9px] text-slate-400 font-mono">{tx("COLUMNA DE NOMBRE:", "NAME COLUMN:")}</label>
                             <select
                               value={selectedNameCol}
                               onChange={(e) => setSelectedNameCol(Number(e.target.value))}
@@ -2196,14 +2206,14 @@ export default function App() {
                             >
                               {headers.map((h, i) => (
                                 <option key={i} value={i}>
-                                  Col {i + 1}: {h || "(Vacío)"}
+                                  Col {i + 1}: {h || tx("(Vacío)", "(Empty)")}
                                 </option>
                               ))}
                             </select>
                           </div>
 
                           <div className="flex flex-col gap-0.5">
-                            <label className="text-[9px] text-slate-400 font-mono">COLUMNA DE CORREO:</label>
+                            <label className="text-[9px] text-slate-400 font-mono">{tx("COLUMNA DE CORREO:", "EMAIL COLUMN:")}</label>
                             <select
                               value={selectedEmailCol}
                               onChange={(e) => setSelectedEmailCol(Number(e.target.value))}
@@ -2211,7 +2221,7 @@ export default function App() {
                             >
                               {headers.map((h, i) => (
                                 <option key={i} value={i}>
-                                  Col {i + 1}: {h || "(Vacío)"}
+                                  Col {i + 1}: {h || tx("(Vacío)", "(Empty)")}
                                 </option>
                               ))}
                             </select>
@@ -2228,7 +2238,7 @@ export default function App() {
             <div className="bg-[#16181D] border border-[#2D2F36] rounded-xl p-4 flex flex-col gap-3.5 flex-1 min-h-0">
               <div className="flex items-center gap-2 pb-2.5 border-b border-[#2D2F36]">
                 <FileText className="w-4 h-4 text-[#8B5CF6]" />
-                <h3 className="text-xs font-bold text-white uppercase tracking-wider font-mono">2. Importar Certificados</h3>
+                <h3 className="text-xs font-bold text-white uppercase tracking-wider font-mono">{tx("2. Importar Certificados", "2. Import Certificates")}</h3>
               </div>
 
               {/* Toggle Switch */}
@@ -2239,7 +2249,7 @@ export default function App() {
                     activeUploadTab === "upload" ? "bg-[#1A1D24] text-[#60A5FA] shadow" : "text-slate-500 hover:text-slate-300"
                   }`}
                 >
-                  Subir PDF
+                  {tx("Subir PDF", "Upload PDF")}
                 </button>
                 <button
                   onClick={() => setActiveUploadTab("canva")}
@@ -2247,7 +2257,7 @@ export default function App() {
                     activeUploadTab === "canva" ? "bg-[#1A1D24] text-[#8B5CF6] shadow" : "text-slate-500 hover:text-slate-300"
                   }`}
                 >
-                  Conectar Canva
+                  {tx("Conectar Canva", "Connect Canva")}
                 </button>
               </div>
 
@@ -2290,10 +2300,10 @@ export default function App() {
                     ) : (
                       <div className="px-2">
                         <span className="text-[11px] font-medium text-slate-300 block">
-                          Suelte el PDF de Canva aquí o explore
+                          {tx("Suelte el PDF de Canva aquí o explore", "Drop your Canva PDF here or browse")}
                         </span>
                         <span className="text-[9px] text-slate-500 block mt-1">
-                          Admite lote consolidado multi-página en PDF estándar
+                          {tx("Admite lote consolidado multi-página en PDF estándar", "One standard PDF with all the pages")}
                         </span>
                       </div>
                     )}
@@ -2302,7 +2312,7 @@ export default function App() {
                   {pdfError && (
                     <div className="bg-[#1C0606] border border-rose-900/30 text-[#FB7185] text-[10px] p-2.5 rounded flex items-center gap-1.5">
                       <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-                      <span>{pdfError}</span>
+                      <span>{verTexto(pdfError, language)}</span>
                     </div>
                   )}
 
@@ -2315,12 +2325,12 @@ export default function App() {
                       {isSplitting ? (
                         <>
                           <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                          <span>Segmentando PDF...</span>
+                          <span>{tx("Segmentando PDF...", "Splitting PDF...")}</span>
                         </>
                       ) : (
                         <>
                           <Layers className="w-3.5 h-3.5" />
-                          <span>Segmentar Certificados</span>
+                          <span>{tx("Segmentar Certificados", "Split certificates")}</span>
                         </>
                       )}
                     </button>
@@ -2347,13 +2357,13 @@ export default function App() {
                         <div className="relative group/help">
                           <HelpCircle className="w-3.5 h-3.5 text-slate-500 hover:text-slate-300 cursor-help" />
                           <div className="invisible group-hover/help:visible absolute bottom-5 right-0 w-48 bg-[#1A1C22] text-[9px] text-slate-300 p-2 rounded-lg border border-[#2D2F36] shadow-2xl z-20">
-                            Crea una integración gratis en Canva Developers, obtén tu Token de Acceso e ingrésalo para automatizar al instante.
+                            {tx("Crea una integración gratis en Canva Developers, obtén tu Token de Acceso e ingrésalo para automatizar al instante.", "Create a free integration in Canva Developers, get your access token and enter it here.")}
                           </div>
                         </div>
                       </div>
                       <input
                         type="password"
-                        placeholder="Token de Acceso de Canva..."
+                        placeholder={tx("Token de Acceso de Canva...", "Canva access token...")}
                         value={canvaToken}
                         onChange={(e) => setCanvaToken(e.target.value)}
                         className="bg-[#16181D] border border-[#2D2F36] rounded p-1.5 text-[11px] text-white focus:outline-none placeholder:text-slate-700 font-mono"
@@ -2368,12 +2378,12 @@ export default function App() {
                       {isConnectingCanva ? (
                         <>
                           <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                          <span>Descargando de Canva...</span>
+                          <span>{tx("Descargando de Canva...", "Downloading from Canva...")}</span>
                         </>
                       ) : (
                         <>
                           <Sparkles className="w-3.5 h-3.5" />
-                          <span>Conectar & Descargar 127 pág</span>
+                          <span>{tx("Conectar y descargar PDF", "Connect & download PDF")}</span>
                         </>
                       )}
                     </button>
@@ -2381,11 +2391,11 @@ export default function App() {
 
                   {/* Manual guidelines in case they are not technical as helper */}
                   <div className="bg-gradient-to-br from-[#1A1D24] to-[#121419] p-2.5 rounded-lg border border-[#2D2F36] text-[10px] space-y-1.5 mt-auto">
-                    <span className="text-[#60A5FA] font-bold block uppercase tracking-wider font-mono">¿No tienes clave de desarrollador?</span>
+                    <span className="text-[#60A5FA] font-bold block uppercase tracking-wider font-mono">{tx("¿No tienes clave de desarrollador?", "No developer key?")}</span>
                     <p className="text-[#9CA3AF] leading-relaxed">
-                      ¡No te preocupes! Canva te permite descargar tus 127 páginas en 2 clics:
-                      Click en <b>Compartir</b> → <b>Descargar</b> → Elige <b>"PDF Estándar"</b>.
-                      Luego, súbelo en la pestaña de la izquierda para tener todos ordenados.
+                      {tx("¡No te preocupes! Canva te permite descargar todas tus páginas en 2 clics:", "No problem. Canva lets you download all your pages in 2 clicks:")}{" "}
+                      {tx("Click en", "Click")} <b>{tx("Compartir", "Share")}</b> → <b>{tx("Descargar", "Download")}</b> → {tx("Elige", "Choose")} <b>{tx('"PDF Estándar"', '"PDF Standard"')}</b>.{" "}
+                      {tx("Luego, súbelo en la pestaña de la izquierda para tener todos ordenados.", "Then upload it in the tab on the left.")}
                     </p>
                   </div>
                 </div>
@@ -2395,7 +2405,7 @@ export default function App() {
                 <div className="bg-[#0B0C0E] border border-[#2D2F36] p-2 rounded flex items-center justify-between text-[11px] font-mono mt-auto">
                   <div className="flex items-center gap-1.5">
                     <CheckCircle2 className="w-4 h-4 text-emerald-500" />
-                    <span className="text-slate-300"><b>{pages.length}</b> pág extraídas</span>
+                    <span className="text-slate-300"><b>{pages.length}</b> {tx("pág extraídas", "pages extracted")}</span>
                   </div>
                   <button
                     onClick={() => {
@@ -2421,11 +2431,11 @@ export default function App() {
               <div className="p-3 border-b border-[#2D2F36] flex justify-between items-center bg-[#0F1115]">
                 <div className="flex items-center gap-2">
                   <Terminal className="w-4 h-4 text-[#60A5FA]" />
-                  <span className="text-xs font-bold text-white uppercase tracking-wider font-mono">Monitor de Ejecución en Vivo</span>
+                  <span className="text-xs font-bold text-white uppercase tracking-wider font-mono">{tx("Monitor de Ejecución en Vivo", "Live Activity Monitor")}</span>
                 </div>
                 {isProcessingAI || isDelivering ? (
                   <span className="px-2 py-0.5 bg-indigo-600/30 border border-indigo-400/40 text-[#A5B4FC] text-[9px] font-bold rounded animate-pulse font-mono">
-                    PROCESANDO LOTE
+                    {tx("PROCESANDO LOTE", "PROCESSING BATCH")}
                   </span>
                 ) : (
                   <span className="px-2 py-0.5 bg-emerald-600/20 border border-emerald-500/30 text-emerald-400 text-[9px] font-bold rounded font-mono">
@@ -2450,7 +2460,7 @@ export default function App() {
                           : "text-slate-300"
                       }
                     >
-                      {log.text}
+                      {verTexto(log.text, language)}
                     </span>
                   </div>
                 ))}
@@ -2461,7 +2471,7 @@ export default function App() {
                 <div className="p-3 bg-[#0B0C0E] border-t border-[#2D2F36]">
                   <div className="flex justify-between text-[10px] font-mono mb-1.5">
                     <span className="text-[#9CA3AF]">
-                      {isProcessingAI ? `IA Escaneando pág: ${aiStepProgress} de ${pages.length}` : "Despachando correos masivos..."}
+                      {isProcessingAI ? tx(`IA Escaneando pág: ${aiStepProgress} de ${pages.length}`, `AI scanning page: ${aiStepProgress} of ${pages.length}`) : tx("Despachando correos masivos...", "Sending emails...")}
                     </span>
                     <span className="text-white font-bold font-mono">
                       {isProcessingAI ? `${Math.round((aiStepProgress / pages.length) * 100)}%` : ""}
@@ -2483,40 +2493,40 @@ export default function App() {
             <div className="bg-[#16181D] border border-[#2D2F36] rounded-xl p-4 flex flex-col gap-4 flex-1 min-h-0">
               <div className="flex items-center gap-2 pb-2 border-b border-[#2D2F36]">
                 <Mail className="w-4 h-4 text-[#60A5FA]" />
-                <h3 className="text-xs font-bold text-white uppercase tracking-wider font-mono">3. Diseñador de Correo Electrónico</h3>
+                <h3 className="text-xs font-bold text-white uppercase tracking-wider font-mono">{tx("3. Diseñador de Correo Electrónico", "3. Email Designer")}</h3>
               </div>
 
               <div className="flex flex-col gap-3 flex-1 overflow-y-auto pr-1">
                 <div className="flex flex-col gap-1">
-                  <span className="text-[10px] text-[#9CA3AF] uppercase font-semibold">Asunto del Correo:</span>
+                  <span className="text-[10px] text-[#9CA3AF] uppercase font-semibold">{tx("Asunto del Correo:", "Email subject:")}</span>
                   <input
                     type="text"
                     value={emailSubject}
                     onChange={(e) => setEmailSubject(e.target.value)}
-                    placeholder="ej. Tu Certificado de Participación"
+                    placeholder={tx("ej. Tu Certificado de Participación", "e.g. Your Certificate of Participation")}
                     className="bg-[#0B0C0E] border border-[#2D2F36] rounded px-3 py-1.5 text-xs text-white focus:outline-none focus:border-[#8B5CF6]"
                   />
                   <div className="flex justify-between text-[9px] text-slate-500 mt-0.5">
-                    <span>Admite el marcador dinámico {'{Nombre}'} para personalizar</span>
+                    <span>{tx("Admite el marcador dinámico {Nombre} para personalizar", "Use the {Nombre} placeholder to add the recipient's name")}</span>
                     <span className="font-mono text-slate-600">Gmail MIME</span>
                   </div>
                 </div>
 
                 <div className="flex flex-col gap-1 flex-1 min-h-[140px]">
-                  <span className="text-[10px] text-[#9CA3AF] uppercase font-semibold">Cuerpo del Correo (HTML básico permitido):</span>
+                  <span className="text-[10px] text-[#9CA3AF] uppercase font-semibold">{tx("Cuerpo del Correo (HTML básico permitido):", "Email body (basic HTML allowed):")}</span>
                   <textarea
                     value={emailBody}
                     onChange={(e) => setEmailBody(e.target.value)}
-                    placeholder="Escribe tu mensaje interactivo aquí..."
+                    placeholder={tx("Escribe tu mensaje interactivo aquí...", "Write your message here...")}
                     className="flex-1 bg-[#0B0C0E] border border-[#2D2F36] rounded p-3 text-xs text-white focus:outline-none focus:border-[#8B5CF6] font-sans resize-none"
                   />
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2 bg-[#0B0C0E] p-2 rounded border border-[#2D2F36] text-[10px]">
                   <Info className="w-3.5 h-3.5 text-[#60A5FA]" />
-                  <span className="text-[#9CA3AF]">Sustituciones automáticas por destinatario:</span>
+                  <span className="text-[#9CA3AF]">{tx("Sustituciones automáticas por destinatario:", "Replaced automatically for each recipient:")}</span>
                   <span className="bg-[#16181D] text-[#60A5FA] px-1 rounded font-mono">{"{Nombre}"}</span>
-                  <span className="text-slate-500">e</span>
+                  <span className="text-slate-500">{tx("e", "and")}</span>
                   <span className="bg-[#16181D] text-[#8B5CF6] px-1 rounded font-mono">{"{Correo}"}</span>
                 </div>
               </div>
@@ -2525,14 +2535,14 @@ export default function App() {
               {pages.length > 0 && (
                 <div className="border-t border-[#2D2F36] pt-3 mt-1 flex flex-col gap-2.5">
                   <div className="flex items-center justify-between text-xs font-mono">
-                    <span className="text-slate-300 font-semibold uppercase tracking-wider text-[10px]">Visor de Asociación de Certificados:</span>
+                    <span className="text-slate-300 font-semibold uppercase tracking-wider text-[10px]">{tx("Visor de Asociación de Certificados:", "Certificate Matching:")}</span>
                     <button
                       onClick={handleRunAIScan}
                       disabled={isProcessingAI}
                       className="bg-gradient-to-r from-[#2563EB] to-[#8B5CF6] hover:opacity-95 text-white font-bold py-1 px-3 text-[10px] rounded flex items-center gap-1"
                     >
                       <Sparkles className="w-3 h-3" />
-                      {isProcessingAI ? "Escaneando..." : "Intentar Clasificar con IA"}
+                      {isProcessingAI ? tx("Escaneando...", "Scanning...") : tx("Intentar Clasificar con IA", "Match with AI")}
                     </button>
                   </div>
 
@@ -2550,7 +2560,7 @@ export default function App() {
                         }`}
                       >
                         <div className="flex justify-between items-center bg-[#16181D] p-1 rounded">
-                          <span className="text-[10px] font-mono font-bold text-slate-400">PÁG. {p.pageIndex}</span>
+                          <span className="text-[10px] font-mono font-bold text-slate-400">{tx("PÁG.", "PAGE")} {p.pageIndex}</span>
                           <span className={`text-[8px] font-bold uppercase ${
                             p.status === "sent" 
                               ? "text-emerald-400" 
@@ -2560,26 +2570,26 @@ export default function App() {
                               ? "text-rose-400 font-extrabold"
                               : "text-amber-500"
                           }`}>
-                            {p.status === "send_error" ? "ERROR ENVÍO" : p.status === "error" ? "ERROR IA" : p.status}
+                            {p.status === "send_error" ? tx("ERROR ENVÍO", "SEND ERROR") : p.status === "error" ? tx("ERROR IA", "AI ERROR") : p.status}
                           </span>
                         </div>
 
                         <div className="bg-[#16181D] p-1.5 rounded text-center relative overflow-hidden shrink-0">
                           <div className={`absolute top-0 inset-x-0 h-1 ${p.status === "send_error" || p.status === "error" ? "bg-rose-500" : "bg-[#2563EB]"}`}></div>
-                          <span className="text-[9px] text-[#9CA3AF] block uppercase tracking-wider font-mono">Nombre IA</span>
+                          <span className="text-[9px] text-[#9CA3AF] block uppercase tracking-wider font-mono">{tx("Nombre IA", "AI name")}</span>
                           <span className="text-[10px] font-bold text-white block truncate" title={p.extractedName}>
-                            {p.extractedName || "Pendiente"}
+                            {p.extractedName || tx("Pendiente", "Pending")}
                           </span>
                         </div>
 
                         <div className="space-y-1">
-                          <label className="text-[9px] text-slate-500 uppercase block font-mono">Coincidencia G-Sheet:</label>
+                          <label className="text-[9px] text-slate-500 uppercase block font-mono">{tx("Coincidencia G-Sheet:", "G-Sheet match:")}</label>
                           <select
                             value={p.matchedRecipient ? String(p.matchedRecipient.originalRowIndex) : "__none__"}
                             onChange={(e) => handleManualPairing(p.pageIndex, e.target.value)}
                             className="bg-[#16181D] border border-[#2D2F36] text-[10px] text-white rounded w-full p-1 focus:outline-none focus:border-[#8B5CF6]"
                           >
-                            <option value="__none__">Ninguno (Ignorar)</option>
+                            <option value="__none__">{tx("Ninguno (Ignorar)", "None (skip)")}</option>
                             {recipients.map((rec) => (
                               <option key={rec.originalRowIndex} value={String(rec.originalRowIndex)}>
                                 {rec.originalRowIndex}. {rec.name}
@@ -2590,8 +2600,8 @@ export default function App() {
 
                         {p.errorMessage && (
                           <div className="text-[9px] text-rose-300 bg-[#3B1212]/50 border border-[#E11D48]/25 rounded p-1.5 leading-snug break-words select-text">
-                            <span className="font-bold uppercase text-[7px] text-rose-400 block mb-0.5">Detalle del Error:</span>
-                            {p.errorMessage}
+                            <span className="font-bold uppercase text-[7px] text-rose-400 block mb-0.5">{tx("Detalle del Error:", "Error details:")}</span>
+                            {verTexto(p.errorMessage, language)}
                           </div>
                         )}
                       </div>
@@ -2607,11 +2617,11 @@ export default function App() {
             <div className="p-4 border-b border-[#2D2F36] bg-[#0F1115] shrink-0">
               <h3 className="text-xs font-bold text-white uppercase tracking-wider font-mono flex items-center gap-1.5">
                 <TableProperties className="w-4 h-4 text-[#60A5FA]" />
-                Cola de Destinatarios ({recipients.length})
+                {tx("Cola de Destinatarios", "Recipient Queue")} ({recipients.length})
               </h3>
               <input
                 type="text"
-                placeholder="Buscar destinatario..."
+                placeholder={tx("Buscar destinatario...", "Search recipient...")}
                 value={queueFilter}
                 onChange={(e) => setQueueFilter(e.target.value)}
                 className="w-full mt-2.5 bg-[#0B0C0E] border border-[#2D2F36] text-xs px-2 py-1 rounded placeholder-slate-600 focus:outline-none"
@@ -2623,14 +2633,14 @@ export default function App() {
               {recipients.length === 0 ? (
                 <div className="h-full flex flex-col items-center justify-center p-6 text-center text-xs text-slate-500">
                   <Database className="w-8 h-8 text-slate-600 mb-2" />
-                  <span>Sin destinatarios cargados.<br />Por favor conecta tu Google Sheet en el paso 1.</span>
+                  <span>{tx("Sin destinatarios cargados.", "No recipients loaded.")}<br />{tx("Por favor conecta tu Google Sheet en el paso 1.", "Connect your Google Sheet in step 1.")}</span>
                 </div>
               ) : (
                 <table className="w-full text-left border-collapse">
                   <thead className="sticky top-0 bg-[#16181D] text-[9px] text-[#9CA3AF] uppercase font-mono border-b border-[#2D2F36] z-10">
                     <tr>
-                      <th className="p-2.5 pl-3">Nombre</th>
-                      <th className="p-2.5 text-right pr-3">Estado</th>
+                      <th className="p-2.5 pl-3">{tx("Nombre", "Name")}</th>
+                      <th className="p-2.5 text-right pr-3">{tx("Estado", "Status")}</th>
                     </tr>
                   </thead>
                   <tbody className="text-[11px] font-sans">
@@ -2639,21 +2649,21 @@ export default function App() {
                       // por nombre — con homonimos, comparar por nombre siempre mostraba el
                       // estado de la PRIMERA fila con ese nombre para las demas).
                       const matchedPage = pages.find((p) => p.matchedRecipient?.originalRowIndex === rec.originalRowIndex);
-                      let statusLabel = "ESPERANDO";
+                      let statusLabel = tx("ESPERANDO", "WAITING");
                       let statusClass = "text-slate-500";
 
                       if (matchedPage) {
                         if (matchedPage.status === "sent") {
-                          statusLabel = "ENVIADO";
+                          statusLabel = tx("ENVIADO", "SENT");
                           statusClass = "text-[#60A5FA]";
                         } else if (matchedPage.status === "sending") {
-                          statusLabel = "ENTREGANDO";
+                          statusLabel = tx("ENTREGANDO", "SENDING");
                           statusClass = "text-indigo-400 animate-pulse";
                         } else if (matchedPage.status === "send_error") {
-                          statusLabel = "ERROR ENVÍO";
+                          statusLabel = tx("ERROR ENVÍO", "SEND ERROR");
                           statusClass = "text-rose-400 font-bold";
                         } else {
-                          statusLabel = "LISTO (OK)";
+                          statusLabel = tx("LISTO (OK)", "READY (OK)");
                           statusClass = "text-emerald-400 font-medium";
                         }
                       }
@@ -2677,15 +2687,15 @@ export default function App() {
 
             {/* Compact overview statistics display at bottom panel */}
             <div className="p-4 bg-[#0B0C0E] border-t border-[#2D2F36] shrink-0 space-y-3">
-              <span className="text-[10px] font-bold text-[#9CA3AF] uppercase block font-mono">Consola de Entrega Masiva</span>
+              <span className="text-[10px] font-bold text-[#9CA3AF] uppercase block font-mono">{tx("Consola de Entrega Masiva", "Bulk Delivery")}</span>
               
               <div className="grid grid-cols-2 gap-2 text-[10px] font-mono bg-[#16181D] p-2.5 rounded border border-[#2D2F36]">
                 <div className="flex flex-col">
-                  <span className="text-slate-500">Páginas de Canva:</span>
+                  <span className="text-slate-500">{tx("Páginas de Canva:", "Canva pages:")}</span>
                   <span className="text-white font-bold">{pages.length}</span>
                 </div>
                 <div className="flex flex-col text-right">
-                  <span className="text-slate-500">Emparejados:</span>
+                  <span className="text-slate-500">{tx("Emparejados:", "Matched:")}</span>
                   <span className="text-emerald-400 font-bold">{pages.filter((p) => p.matchedRecipient !== null).length}</span>
                 </div>
               </div>
@@ -2698,7 +2708,7 @@ export default function App() {
                   className="w-full bg-[#1C1E24] hover:bg-[#252830] border border-[#2D2F36] text-white font-bold py-2 px-3 rounded-lg flex items-center justify-center gap-1.5 transition-all text-xs disabled:opacity-40"
                 >
                   <FileDown className="w-4 h-4 text-[#60A5FA]" />
-                  <span>Descargar Lote (ZIP)</span>
+                  <span>{tx("Descargar Lote (ZIP)", "Download Batch (ZIP)")}</span>
                 </button>
 
                 <button
@@ -2707,7 +2717,7 @@ export default function App() {
                   className="w-full bg-gradient-to-r from-blue-600 to-[#8B5CF6] text-white font-extrabold py-2.5 px-3 rounded-lg flex items-center justify-center gap-1.5 transition-all text-xs shadow-lg shadow-blue-900/40 hover:opacity-95 disabled:opacity-40"
                 >
                   <Send className="w-4 h-4 shrink-0" />
-                  <span>Enviar Correos Masivos</span>
+                  <span>{tx("Enviar Correos Masivos", "Send Emails")}</span>
                 </button>
               </div>
             </div>
@@ -2718,22 +2728,22 @@ export default function App() {
       {/* Global Metadata Footer information bar */}
       <footer className="shrink-0 border-t border-[#2D2F36] text-[10px] font-mono text-slate-500 py-3.5 px-6 flex justify-between items-center bg-[#0F1115]">
         <div className="flex items-center gap-1.5">
-          <span>Integración con Google Workspace (OAuth 2.0)</span>
+          <span>{tx("Integración con Google Workspace (OAuth 2.0)", "Google Workspace integration (OAuth 2.0)")}</span>
           <span className="text-[#60A5FA]">● Active</span>
         </div>
         <div className="flex items-center gap-4">
-          <span>© 2026 CertiSend Pro. Todos los derechos reservados.</span>
+          <span>© 2026 CertiSend Pro. {tx("Todos los derechos reservados.", "All rights reserved.")}</span>
           <button
             onClick={handleNavigateToTerminos}
             className="text-slate-400 hover:text-white underline transition-colors cursor-pointer"
           >
-            Términos y Condiciones
+            {tx("Términos y Condiciones", "Terms and Conditions")}
           </button>
           <button
             onClick={handleNavigateToPrivacidad}
             className="text-slate-400 hover:text-white underline transition-colors cursor-pointer"
           >
-            Política de Privacidad
+            {tx("Política de Privacidad", "Privacy Policy")}
           </button>
         </div>
       </footer>
