@@ -13,7 +13,7 @@ provider.addScope("https://www.googleapis.com/auth/spreadsheets.readonly");
 provider.addScope("https://www.googleapis.com/auth/userinfo.profile");
 provider.addScope("https://www.googleapis.com/auth/userinfo.email");
 
-// Force Google to show the account selector, allowing the user to select or use a different account (e.g. ejecutivosyemprendedores@casaroca.org)
+// Force Google to show the account selector, allowing the user to select or use a different account
 provider.setCustomParameters({ prompt: "select_account" });
 
 let isSigningIn = false;
